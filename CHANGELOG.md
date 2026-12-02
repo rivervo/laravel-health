@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The results page's `<style>` tags (`Health::assets()`) and the Inter font's stylesheet `<link>` carry the request's Content Security Policy nonce (`laravel::view::csp_nonce()`, which laravel-csp sets) as `nonce="..."`, so a nonce-based policy no longer blocks them. Without a nonce, the page is unchanged.
+
 ## 0.2.0
 
 Full parity with spatie/laravel-health 1.42.0, as far as Laravel Rust allows.

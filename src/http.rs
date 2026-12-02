@@ -71,6 +71,7 @@ pub async fn health_check_results(request: Request) -> laravel::Result<View> {
             last_ran_long_ago => last_ran_at.diff_in_minutes(&now) > 5,
             results => results,
             assets => health.assets(),
+            nonce_attribute => crate::health::nonce_attribute(),
             theme => config.theme,
         },
     ))

@@ -72,6 +72,51 @@ async fn the_results_page_shows_the_latest_results(app: Application) {
         .assert_dont_see("Used Disk Space");
 }
 
+/// Sets the request's CSP nonce from an `x-csp-nonce` header, as an application's CSP middleware
+/// would.
+#[derive(Debug, Clone, Copy)]
+struct CspNonce;
+
+impl laravel::http::Middleware for CspNonce {
+    async fn handle(
+        &self,
+        request: laravel::http::Request,
+        next: laravel::http::Next,
+    ) -> laravel::Result<laravel::http::Response> {
+        if let Some(nonce) = request.header("x-csp-nonce") {
+            laravel::view::use_csp_nonce(nonce.to_owned());
+        }
+        Ok(next.run(request).await)
+    }
+}
+
+fn healthy_with_nonces() -> Application {
+    configure_with(HealthServiceProvider::new().check(UsedDiskSpaceCheck::new().fake_disk_usage_percentage(10)))
+        .with_middleware(|middleware, _| {
+            middleware.append(CspNonce);
+        })
+        .create()
+}
+
+#[laravel::test(app = healthy_with_nonces)]
+async fn the_results_page_styles_carry_the_csp_nonce(app: Application) {
+    let page = app.get("/health").header("x-csp-nonce", "r4nd\"om<").await;
+    page.assert_ok();
+    let html = page.text();
+    assert_eq!(html.matches("<style nonce=\"r4nd&quot;om&lt;\">").count(), 1);
+    assert!(!html.contains("<style>"));
+    assert!(
+        html.contains("<link rel=\"stylesheet\" href=\"https://rsms.me/inter/inter.css\" nonce=\"r4nd&quot;om&lt;\">")
+    );
+
+    let page = app.get("/health").await;
+    page.assert_ok();
+    let html = page.text();
+    assert!(!html.contains("nonce"));
+    assert_eq!(html.matches("<style>").count(), 1);
+    assert!(html.contains("<link rel=\"stylesheet\" href=\"https://rsms.me/inter/inter.css\">"));
+}
+
 #[laravel::test(app = unhealthy)]
 async fn the_results_page_runs_the_checks_with_fresh(app: Application) {
     app.get("/health?fresh")

@@ -235,6 +235,8 @@ route.get("/health.json", laravel_health::health_check_json_results)
 
 The page uses the package's stylesheet inline. Add your own with `Health::inline_stylesheet`, and override the views in `resources/views/vendor/health/` (`list.html`, `logo.html`, `status-indicator.html`).
 
+When the request has a Content Security Policy nonce, the page's `<style>` tags and the Inter font's stylesheet `<link>` carry it as `nonce="..."` (as Laravel's Vite helper does for stylesheets); without one, they have no `nonce` attribute. The nonce is Laravel Rust's per-request [`laravel::view::csp_nonce()`](https://docs.rs/laravel-rust/latest/laravel/view/fn.csp_nonce.html), which [laravel-csp](https://crates.io/crates/laravel-csp)'s middleware sets, or `laravel::view::use_csp_nonce(..)` in your own middleware. The PHP package has no nonce setting. As in PHP, the page loads the Inter font from `rsms.me`, so allow that host in `font-src`.
+
 ## Result stores
 
 `HealthConfig::result_stores` lists the stores, `[ResultStoreKind::Database]` by default:

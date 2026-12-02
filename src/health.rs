@@ -86,13 +86,15 @@ impl Health {
         self
     }
 
-    /// The `<style>` tags of the inline stylesheets: `assets()`.
+    /// The `<style>` tags of the inline stylesheets: `assets()`. In a request with a Content
+    /// Security Policy nonce ([`laravel::view::use_csp_nonce`]), each tag carries it.
     pub fn assets(&self) -> String {
+        let nonce = nonce_attribute();
         self.inline_stylesheets
             .read()
             .expect("health stylesheets lock")
             .iter()
-            .map(|stylesheet| format!("<style>{stylesheet}</style>"))
+            .map(|stylesheet| format!("<style{nonce}>{stylesheet}</style>"))
             .collect()
     }
 }
@@ -157,3 +159,20 @@ impl std::fmt::Display for DuplicateCheckNamesFound {
 }
 
 impl std::error::Error for DuplicateCheckNamesFound {}
+
+/// ` nonce="..."` with the request's Content Security Policy nonce, or nothing outside a request
+/// or without a nonce.
+pub(crate) fn nonce_attribute() -> String {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::view::csp_nonce())
+        .map(|nonce| format!(" nonce=\"{}\"", escape(&nonce)))
+        .unwrap_or_default()
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#039;")
+}

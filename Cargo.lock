@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-health"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cronexpr",
  "futures-util",
