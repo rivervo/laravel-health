@@ -159,6 +159,9 @@ impl Check for QueueCheck {
     }
 }
 
+/// The name `HealthQueueJob` is queued under, which `laravel-horizon` shows and silences.
+pub const HEALTH_QUEUE_JOB_NAME: &str = "laravel_health::HealthQueueJob";
+
 /// Records a queue's heartbeat for the [`QueueCheck`]: `HealthQueueJob`.
 #[derive(Queueable)]
 pub struct HealthQueueJob {

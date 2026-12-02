@@ -167,6 +167,12 @@ pub struct HealthConfig {
     #[env("HEALTH_SECRET_TOKEN")]
     pub secret_token: Option<String>,
 
+    /// Whether the provider silences [`HealthQueueJob`](crate::checks::HealthQueueJob) in
+    /// `laravel-horizon`, so it doesn't show among completed jobs: `health.silence_health_queue_job`.
+    /// It needs the `horizon` feature.
+    #[section(default = true)]
+    pub silence_health_queue_job: bool,
+
     /// The URL the Horizon check pings when Horizon runs: `health.horizon.heartbeat_url`.
     #[env("HORIZON_HEARTBEAT_URL")]
     pub horizon_heartbeat_url: Option<String>,

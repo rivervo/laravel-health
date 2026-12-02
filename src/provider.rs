@@ -90,6 +90,11 @@ impl ServiceProvider for HealthServiceProvider {
         app.discover(env!("CARGO_CRATE_NAME"));
 
         register_oh_dear_endpoint(app);
+
+        #[cfg(feature = "horizon")]
+        if app.config().section::<crate::HealthConfig>().silence_health_queue_job {
+            silence_health_queue_job();
+        }
     }
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
@@ -122,4 +127,11 @@ fn register_oh_dear_endpoint(app: &mut Registrar) {
             .get(&config.oh_dear_url, crate::http::health_check_json_results)
             .middleware(crate::http::requires_secret);
     });
+}
+
+/// `silenceHealthQueueJob()`: hides `HealthQueueJob` among Horizon's completed jobs, through
+/// `laravel-horizon`'s process-wide list of silenced jobs.
+#[cfg(feature = "horizon")]
+fn silence_health_queue_job() {
+    laravel_horizon::silence_jobs([crate::checks::HEALTH_QUEUE_JOB_NAME]);
 }

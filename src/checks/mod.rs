@@ -29,7 +29,7 @@ pub use flare::FlareErrorOccurrenceCountCheck;
 pub use horizon::HorizonCheck;
 pub use meilisearch::MeilisearchCheck;
 pub use ping::PingCheck;
-pub use queue::{HealthQueueJob, QueueCheck};
+pub use queue::{HEALTH_QUEUE_JOB_NAME, HealthQueueJob, QueueCheck};
 #[cfg(feature = "redis")]
 pub use redis::{RedisCheck, RedisMemoryUsageCheck};
 pub use reverb::ReverbCheck;

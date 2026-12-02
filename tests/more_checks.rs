@@ -642,4 +642,56 @@ mod horizon {
 
         Ok(())
     }
+
+    #[laravel::test(app = create_without_horizon_connection)]
+    async fn the_provider_silences_the_health_queue_job(_app: Application) {
+        assert!(
+            laravel_horizon::silenced_job_names().contains(&laravel_health::checks::HEALTH_QUEUE_JOB_NAME.to_owned())
+        );
+    }
+
+    fn create_with_horizon_queue() -> Application {
+        let url = std::env::var("HEALTH_TEST_REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6399".to_owned());
+        let prefix = format!("health-horizon-queue-{}:", std::process::id());
+        configure_with(HealthServiceProvider::new())
+            .with_envs([
+                ("REDIS_URL", url),
+                ("HORIZON_PREFIX", prefix),
+                ("QUEUE_CONNECTION", "redis".to_owned()),
+                ("CACHE_STORE", "memory".to_owned()),
+            ])
+            .with_providers(|providers| {
+                providers.add(laravel_horizon::HorizonServiceProvider::new());
+            })
+            .create()
+    }
+
+    /// Needs a Redis server: `HEALTH_TEST_REDIS_URL`, `redis://127.0.0.1:6399` by default.
+    #[laravel::test(app = create_with_horizon_queue)]
+    #[ignore = "needs a Redis server"]
+    async fn horizon_records_the_health_queue_job_as_silenced(_app: Application) -> laravel::Result<()> {
+        use laravel_health::checks::{HEALTH_QUEUE_JOB_NAME, HealthQueueJob, QueueCheck};
+        use laravel_horizon::repositories::jobs::JobRepository;
+
+        let queue = format!("health-{}", std::process::id());
+        HealthQueueJob::for_check(&QueueCheck::new())
+            .dispatch()
+            .on_queue(&queue)
+            .await?;
+
+        let pending = JobRepository::current()?.get_by_type("pending_jobs", None).await?;
+        let job = pending
+            .iter()
+            .find(|job| job["queue"] == queue.as_str())
+            .expect("Horizon recorded the job");
+        assert_eq!(job["name"], HEALTH_QUEUE_JOB_NAME);
+
+        let payload: serde_json::Value = serde_json::from_str(job["payload"].as_str().unwrap())?;
+        assert_eq!(payload["displayName"], HEALTH_QUEUE_JOB_NAME);
+        assert_eq!(payload["silenced"], true);
+
+        JobRepository::current()?.purge(&queue).await?;
+
+        Ok(())
+    }
 }

@@ -1678,9 +1678,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-horizon"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f571d30cc8e114e551cbb0d42a53efe6108a0cd860fdb19ccee63f3196a7c0e0"
+version = "0.1.2"
 dependencies = [
  "form_urlencoded",
  "futures-util",
