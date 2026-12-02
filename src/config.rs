@@ -167,6 +167,10 @@ pub struct HealthConfig {
     #[env("HEALTH_SECRET_TOKEN")]
     pub secret_token: Option<String>,
 
+    /// The URL the Horizon check pings when Horizon runs: `health.horizon.heartbeat_url`.
+    #[env("HORIZON_HEARTBEAT_URL")]
+    pub horizon_heartbeat_url: Option<String>,
+
     /// The URL the schedule check pings when it succeeds: `health.schedule.heartbeat_url`.
     #[env("SCHEDULE_HEARTBEAT_URL")]
     pub schedule_heartbeat_url: Option<String>,

@@ -537,3 +537,109 @@ mod mysql {
         Ok(())
     }
 }
+
+#[cfg(feature = "horizon")]
+mod horizon {
+    use laravel::http::client;
+    use laravel::testing::prelude::*;
+    use laravel_health::checks::HorizonCheck;
+    use laravel_health::{Check, CheckExt, HealthServiceProvider, Status};
+    use laravel_horizon::HorizonConfig;
+    use laravel_horizon::repositories::supervisors::{MasterRecord, MasterSupervisorRepository};
+
+    use super::common::configure_with;
+
+    fn create_without_horizon_connection() -> Application {
+        configure_with(HealthServiceProvider::new())
+            .with_config(|config, _| {
+                config.set(HorizonConfig {
+                    use_connection: "missing".to_owned(),
+                    ..HorizonConfig::default()
+                });
+            })
+            .create()
+    }
+
+    #[laravel::test(app = create_without_horizon_connection)]
+    async fn the_horizon_check_fails_without_horizon(_app: Application) -> laravel::Result<()> {
+        let result = HorizonCheck::new().run().await?;
+
+        assert_eq!(result.status, Status::Failed);
+        assert_eq!(
+            result.notification_message,
+            "Horizon does not seem to be installed correctly."
+        );
+
+        Ok(())
+    }
+
+    fn create_with_redis() -> Application {
+        let url = std::env::var("HEALTH_TEST_REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6399".to_owned());
+        let prefix = format!("health-horizon-test-{}:", std::process::id());
+        configure_with(HealthServiceProvider::new())
+            .with_envs([
+                ("REDIS_URL", url),
+                ("HORIZON_PREFIX", prefix),
+                ("HORIZON_HEARTBEAT_URL", "https://beat.test/horizon".to_owned()),
+            ])
+            .create()
+    }
+
+    fn master(status: &str) -> MasterRecord {
+        MasterRecord {
+            name: format!("host-{}", std::process::id()),
+            environment: None,
+            pid: "1".to_owned(),
+            status: status.to_owned(),
+            supervisors: Vec::new(),
+        }
+    }
+
+    /// Needs a Redis server: `HEALTH_TEST_REDIS_URL`, `redis://127.0.0.1:6399` by default.
+    #[laravel::test(app = create_with_redis)]
+    #[ignore = "needs a Redis server"]
+    async fn the_horizon_check_reads_the_master_supervisors(_app: Application) -> laravel::Result<()> {
+        let http = client::fake();
+        let horizon = MasterSupervisorRepository::current()?;
+        horizon.forget(&master("running").name).await?;
+
+        let result = HorizonCheck::new().run().await?;
+        assert_eq!(result.status, Status::Failed);
+        assert_eq!(result.notification_message, "Horizon is not running.");
+        assert_eq!(result.short_summary, "Not running");
+
+        let result = HorizonCheck::new()
+            .name("HorizonLater")
+            .fail_after_minutes(5)
+            .run()
+            .await?;
+        assert_eq!(result.status, Status::Warning);
+        assert_eq!(result.short_summary, "Not running");
+
+        horizon.update(&master("paused")).await?;
+        let result = HorizonCheck::new().run().await?;
+        assert_eq!(result.status, Status::Warning);
+        assert_eq!(
+            result.notification_message,
+            "Horizon is running, but the status is paused."
+        );
+        assert_eq!(result.short_summary, "Paused");
+        http.assert_nothing_sent();
+
+        horizon.update(&master("running")).await?;
+        let result = HorizonCheck::new().run().await?;
+        assert_eq!(result.status, Status::Ok);
+        assert_eq!(result.short_summary, "Running");
+        http.assert_sent(|request| request.url() == "https://beat.test/horizon");
+
+        HorizonCheck::new()
+            .heartbeat_url("https://other.test/beat")
+            .run()
+            .await?;
+        http.assert_sent(|request| request.url() == "https://other.test/beat");
+
+        horizon.forget(&master("running").name).await?;
+
+        Ok(())
+    }
+}

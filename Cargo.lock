@@ -1668,11 +1668,32 @@ dependencies = [
  "glob",
  "hex",
  "hmac",
+ "laravel-horizon",
  "laravel-rust",
  "serde",
  "serde_json",
  "sha2",
  "tracing",
+]
+
+[[package]]
+name = "laravel-horizon"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f571d30cc8e114e551cbb0d42a53efe6108a0cd860fdb19ccee63f3196a7c0e0"
+dependencies = [
+ "form_urlencoded",
+ "futures-util",
+ "http",
+ "indexmap",
+ "laravel-rust",
+ "libc",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -3949,6 +3970,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

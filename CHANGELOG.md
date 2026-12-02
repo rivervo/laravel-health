@@ -6,7 +6,7 @@ Full parity with spatie/laravel-health 1.42.0, as far as Laravel Rust allows.
 
 - Notifications on failure (`CheckFailedNotification` to `HealthNotifiable`) by mail, Slack, and Microsoft Teams, through Laravel Rust's notifications, throttled per channel like the PHP package. `--no-notification` now works.
 - The `Cache` and `JsonFile` result stores.
-- Checks: `DatabaseConnectionCountCheck`, `DatabaseSizeCheck`, `DatabaseTableSizeCheck`, `RedisCheck` and `RedisMemoryUsageCheck` (with the new `redis` feature), `BackupsCheck`, `MeilisearchCheck`, `ReverbCheck`, and `FlareErrorOccurrenceCountCheck`.
+- Checks: `DatabaseConnectionCountCheck`, `DatabaseSizeCheck`, `DatabaseTableSizeCheck`, `RedisCheck` and `RedisMemoryUsageCheck` (with the new `redis` feature), `HorizonCheck` (with the new `horizon` feature, on the `laravel-horizon` crate), `BackupsCheck`, `MeilisearchCheck`, `ReverbCheck`, and `FlareErrorOccurrenceCountCheck`.
 - The Oh Dear endpoint (`oh_dear_endpoint_enabled`, `OH_DEAR_HEALTH_CHECK_SECRET`) with the `requires_secret` middleware, the `requires_secret_token` middleware (`HEALTH_SECRET_TOKEN`), and `health_middleware`, which calls the checks' new `on_terminate`.
 - The testing fakes: `Health::fake` with `FakeHealth`, `FakeCheck`, and `FakeValues`.
 - The remaining frequencies of `ManagesFrequencies` (seconds, odd hours, hour offsets, twice daily, weekdays and days of the week, `weekly_on`, `monthly_on`, `twice_monthly`, `last_day_of_month`, `quarterly`, `quarterly_on`, `yearly`, `yearly_on`, `days`), and `timezone`.

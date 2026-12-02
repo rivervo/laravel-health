@@ -3,6 +3,8 @@
 mod backups;
 mod database;
 mod flare;
+#[cfg(feature = "horizon")]
+mod horizon;
 mod meilisearch;
 mod ping;
 mod queue;
@@ -23,6 +25,8 @@ use crate::result::CheckResult;
 pub use backups::{BackupFile, BackupsCheck};
 pub use database::{DatabaseConnectionCountCheck, DatabaseSizeCheck, DatabaseTableSizeCheck};
 pub use flare::FlareErrorOccurrenceCountCheck;
+#[cfg(feature = "horizon")]
+pub use horizon::HorizonCheck;
 pub use meilisearch::MeilisearchCheck;
 pub use ping::PingCheck;
 pub use queue::{HealthQueueJob, QueueCheck};

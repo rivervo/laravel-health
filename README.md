@@ -30,10 +30,11 @@
 cargo add laravel-health
 ```
 
-Your application selects its database driver on `laravel-rust` as usual. When nothing else does, enable one of this crate's `sqlite`, `postgres`, or `mysql` features. The Redis checks need the `redis` feature:
+Your application selects its database driver on `laravel-rust` as usual. When nothing else does, enable one of this crate's `sqlite`, `postgres`, or `mysql` features. The Redis checks need the `redis` feature, and `HorizonCheck` the `horizon` feature, which reads Horizon's state from Rivervo's [`laravel-horizon`](https://crates.io/crates/laravel-horizon) crate:
 
 ```shell
 cargo add laravel-health --features redis
+cargo add laravel-health --features horizon
 ```
 
 Register the provider, with your checks, in `src/app.rs`:
@@ -125,6 +126,7 @@ All live in `laravel_health::checks`.
 | `DatabaseTableSizeCheck` | Fails when a table is bigger than its maximum: `table("users", 100)` (megabytes). MySQL, MariaDB, PostgreSQL. |
 | `RedisCheck` | Fails when a Redis connection (`connection_name`, `default` otherwise) doesn't answer `PING`. Needs the `redis` feature. |
 | `RedisMemoryUsageCheck` | Fails when Redis uses 500 MB or more (`fail_when_above_mb`), warns above `warn_when_above_mb` when set. Needs the `redis` feature. |
+| `HorizonCheck` | Fails when `laravel-horizon` isn't running (no master supervisor), warns when it's paused, and pings `heartbeat_url` (or `HORIZON_HEARTBEAT_URL`) when it runs. `fail_after_minutes`, `use_cache_store`, `cache_key_prefix`, `ping_timeout`, `ping_retry_times`. Needs the `horizon` feature. |
 | `BackupsCheck` | Checks backups: `located_at` (a glob of local files, or a directory with `on_disk`), `number_of_backups(min, max)`, `youngest_back_should_have_been_made_before`, `oldest_back_should_have_been_made_after`, `at_least_size_in_mb`, `only_check_size_on_first_and_last`, `parse_modified_format`. |
 | `MeilisearchCheck` | Fails when Meilisearch's health endpoint (`url`, `http://127.0.0.1:7700/health` by default) doesn't report `available` or `running`. `timeout`, `token`. |
 | `ReverbCheck` | Fails when the Reverb server of a broadcast connection (`connection_name`, `reverb` by default) doesn't list its channels. `timeout`. |
@@ -156,7 +158,7 @@ fn schedule(schedule: &mut Schedule) {
 }
 ```
 
-`fail_after_minutes` (PHP's `HasFailedAfter`) makes `QueueCheck` and `PingCheck` report a warning first and fail only after the problem has lasted that many minutes.
+`fail_after_minutes` (PHP's `HasFailedAfter`) makes `QueueCheck`, `PingCheck`, and `HorizonCheck` report a warning first and fail only after the problem has lasted that many minutes.
 
 ## Writing your own checks
 
@@ -288,7 +290,7 @@ laravel::resolve::<Health>().await?.fake(
 );
 ```
 
-The package's own tests run on SQLite. The tests against MySQL and Redis are ignored; run them with `cargo test --features mysql,redis -- --include-ignored`, `HEALTH_TEST_MYSQL_URL` (`mysql://root:secret@127.0.0.1:3397/health` by default), and `HEALTH_TEST_REDIS_URL` (`redis://127.0.0.1:6399`).
+The package's own tests run on SQLite. The tests against MySQL and Redis are ignored; run them with `cargo test --features mysql,horizon -- --include-ignored`, `HEALTH_TEST_MYSQL_URL` (`mysql://root:secret@127.0.0.1:3397/health` by default), and `HEALTH_TEST_REDIS_URL` (`redis://127.0.0.1:6399`).
 
 ## Configuration
 
@@ -315,6 +317,7 @@ Change `HealthConfig` in `with_config`:
 | `oh_dear_secret` | `oh_dear_endpoint.secret` | `OH_DEAR_HEALTH_CHECK_SECRET` |
 | `oh_dear_url` | `oh_dear_endpoint.url` | `/oh-dear-health-check-results` |
 | `secret_token` | `secret_token` | `HEALTH_SECRET_TOKEN` |
+| `horizon_heartbeat_url` | `horizon.heartbeat_url` | `HORIZON_HEARTBEAT_URL` |
 | `schedule_heartbeat_url` | `schedule.heartbeat_url` | `SCHEDULE_HEARTBEAT_URL` |
 | `theme` | `theme` | `light` |
 | `json_results_failure_status` | `json_results_failure_status` | `200` |
@@ -338,11 +341,12 @@ Change `HealthConfig` in `with_config`:
 - `ReverbCheck` reads Laravel Rust's Reverb connection (`app_id`, `key`, `secret`, `endpoint`) and signs the request itself, as Pusher's PHP client does; the message for a missing host still names `options.host`. `timeout` panics below 1 second (PHP throws).
 - `MeilisearchCheck`'s label is always its name, as in PHP.
 - `BackupsCheck` takes `Timestamp`s for its dates and `Option`s for `number_of_backups`; a disk's listing is read file by file (PHP reads sizes and dates from one listing).
+- `HorizonCheck` reads `laravel-horizon`'s master supervisors. It reports "Horizon does not seem to be installed correctly." when Horizon's Redis connection isn't configured (PHP: when Horizon's repository can't be resolved).
 - `RedisMemoryUsageCheck` reads `used_memory` from `INFO`; `fake_memory_usage_in_mb` stands in for the PHP tests' fake check.
 
 ## Not ported
 
-- `HorizonCheck` and the `silence_health_queue_job` setting: they need Horizon. Laravel Rust has no Horizon of its own; Rivervo's `laravel-horizon` crate could back the check in a later version.
+- The `silence_health_queue_job` setting (hiding `HealthQueueJob` among Horizon's completed jobs): not ported yet: this provider doesn't change `laravel-horizon`'s configuration. Add the job's name to `laravel-horizon`'s `silenced` setting yourself.
 - `OptimizedAppCheck`: a compiled binary has no config, route, or event caches to check. (OPcache isn't a check in 1.42.0.)
 - `between` and `unlessBetween` of `ManagesFrequencies`: on a PHP check they return Laravel's conditional proxy rather than the check, so they don't work there either.
 - Translations: Laravel Rust has no localization, so texts are English only (the PHP package ships 20 languages).
