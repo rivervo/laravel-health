@@ -1,0 +1,36 @@
+use laravel::db::{self, AnyConnection};
+
+pub async fn migrate(db: &AnyConnection) -> laravel::Result<()> {
+    let health_connection = laravel::config()
+        .get::<laravel_health::HealthConfig>()
+        .and_then(|config| config.db_connection.clone());
+
+    let other;
+    let db = match health_connection {
+        Some(name) if name != db.name() => {
+            other = db::connection(&name)?;
+            &other
+        }
+        _ => db,
+    };
+
+    db.schema()
+        .create("health_check_result_history_items", |table| {
+            table.id();
+
+            table.string("check_name");
+            table.string("check_label");
+            table.string("status");
+            table.text("notification_message").nullable();
+            table.string("short_summary").nullable();
+            table.json("meta");
+            table.timestamp("ended_at");
+            table.uuid("batch");
+
+            table.timestamps();
+
+            table.index("created_at");
+            table.index("batch");
+        })
+        .await
+}
