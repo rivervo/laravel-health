@@ -161,6 +161,11 @@ impl StoredCheckResults {
     fn from_results(results: &[CheckResult]) -> Self {
         Self::new(None, results.iter().map(StoredCheckResult::from_result).collect())
     }
+
+    /// The results of a run, finished now, as the cache and JSON file stores save them.
+    pub fn from_check_results(results: &[CheckResult]) -> Self {
+        Self::from_results(results)
+    }
 }
 
 /// Saves results in the `health_check_result_history_items` table: `EloquentHealthResultStore`.
@@ -251,5 +256,113 @@ impl ResultStore for InMemoryHealthResultStore {
     fn latest_results(&self) -> BoxFuture<'_, laravel::Result<Option<StoredCheckResults>>> {
         let results = in_memory().lock().expect("in-memory results lock").clone();
         Box::pin(async move { Ok(results) })
+    }
+}
+
+/// Saves the latest results as JSON in a cache store: `CacheHealthResultStore`.
+///
+/// The store is `HealthConfig::cache_store` (the default store when `None`) and the key
+/// `HealthConfig::cache_key` (`health:storeResults`). Laravel Rust's cache needs a lifetime for
+/// every value, so the results are kept for 10 years, where the PHP package keeps them forever.
+#[derive(Debug, Clone, Default)]
+pub struct CacheHealthResultStore {
+    /// The cache store, the default store when `None`.
+    pub store: Option<String>,
+    /// The cache key.
+    pub cache_key: String,
+}
+
+impl CacheHealthResultStore {
+    /// The store the configuration describes.
+    pub fn from_config(config: &crate::HealthConfig) -> Self {
+        Self {
+            store: config.cache_store.clone(),
+            cache_key: config.cache_key.clone(),
+        }
+    }
+}
+
+impl ResultStore for CacheHealthResultStore {
+    fn save<'a>(&'a self, check_results: &'a [CheckResult]) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(async move {
+            let report = StoredCheckResults::from_results(check_results);
+
+            crate::checks::support::cache_store(self.store.as_deref())?
+                .put(&self.cache_key, report.to_json(), crate::checks::support::forever())
+                .await
+        })
+    }
+
+    fn latest_results(&self) -> BoxFuture<'_, laravel::Result<Option<StoredCheckResults>>> {
+        Box::pin(async move {
+            let json: Option<String> = crate::checks::support::cache_store(self.store.as_deref())?
+                .get(&self.cache_key)
+                .await?;
+
+            match json.filter(|json| !json.is_empty()) {
+                Some(json) => Ok(Some(StoredCheckResults::from_json(&json)?)),
+                None => Ok(None),
+            }
+        })
+    }
+}
+
+/// Saves the latest results as JSON in a file on a storage disk: `JsonFileHealthResultStore`.
+///
+/// The disk is `HealthConfig::json_file_disk` (the default disk when `None`) and the path
+/// `HealthConfig::json_file_path` (`health.json`).
+#[derive(Debug, Clone, Default)]
+pub struct JsonFileHealthResultStore {
+    /// The storage disk, the default disk when `None`.
+    pub disk: Option<String>,
+    /// The file's path on the disk.
+    pub path: String,
+}
+
+impl JsonFileHealthResultStore {
+    /// The store the configuration describes.
+    pub fn from_config(config: &crate::HealthConfig) -> Self {
+        Self {
+            disk: config.json_file_disk.clone(),
+            path: config.json_file_path.clone(),
+        }
+    }
+
+    fn disk(&self) -> laravel::Result<laravel::storage::Disk> {
+        match &self.disk {
+            Some(disk) => laravel::storage::disk(disk),
+            None => laravel::storage::disk(&laravel::config().filesystems.default),
+        }
+    }
+}
+
+impl ResultStore for JsonFileHealthResultStore {
+    fn save<'a>(&'a self, check_results: &'a [CheckResult]) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(async move {
+            let contents = StoredCheckResults::from_results(check_results).to_json();
+            let disk = self.disk()?;
+
+            if disk.exists(&self.path).await? {
+                disk.delete(&self.path).await?;
+            }
+            disk.put(&self.path, contents).await
+        })
+    }
+
+    fn latest_results(&self) -> BoxFuture<'_, laravel::Result<Option<StoredCheckResults>>> {
+        Box::pin(async move {
+            let content = match async { self.disk()?.get(&self.path).await }.await {
+                Ok(content) => Some(content),
+                Err(error) => {
+                    laravel::report(error);
+                    None
+                }
+            };
+
+            match content.filter(|content| !content.is_empty()) {
+                Some(content) => Ok(Some(StoredCheckResults::from_json(&String::from_utf8_lossy(&content))?)),
+                None => Ok(None),
+            }
+        })
     }
 }

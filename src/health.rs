@@ -4,7 +4,11 @@ use std::sync::{Arc, RwLock};
 
 use crate::check::{AnyCheck, Check};
 use crate::config::{HealthConfig, ResultStoreKind};
-use crate::stores::{DatabaseHealthResultStore, InMemoryHealthResultStore, ResultStore};
+use crate::stores::{
+    CacheHealthResultStore, DatabaseHealthResultStore, InMemoryHealthResultStore, JsonFileHealthResultStore,
+    ResultStore,
+};
+use crate::testing::FakeHealth;
 
 /// The registered checks and the results page's inline stylesheets: the `Health` singleton.
 ///
@@ -14,6 +18,7 @@ use crate::stores::{DatabaseHealthResultStore, InMemoryHealthResultStore, Result
 pub struct Health {
     checks: Arc<RwLock<Vec<AnyCheck>>>,
     inline_stylesheets: Arc<RwLock<Vec<String>>>,
+    fake: Arc<RwLock<Option<FakeHealth>>>,
 }
 
 impl Health {
@@ -48,9 +53,23 @@ impl Health {
         self
     }
 
-    /// The registered checks, in order: `registeredChecks()`.
+    /// The registered checks, in order: `registeredChecks()`. While [faked](Self::fake), the
+    /// faked checks are [`FakeCheck`](crate::FakeCheck)s.
     pub fn registered_checks(&self) -> Vec<AnyCheck> {
-        self.checks.read().expect("health checks lock").clone()
+        let checks = self.checks.read().expect("health checks lock").clone();
+
+        match self.fake.read().expect("health fake lock").as_ref() {
+            Some(fake) => fake.apply(checks),
+            None => checks,
+        }
+    }
+
+    /// Replaces the registered checks of the types `fake` lists with [`FakeCheck`](crate::FakeCheck)s
+    /// that return the given results, for tests: `Health::fake([...])`. A later call replaces
+    /// the earlier fakes.
+    pub fn fake(&self, fake: FakeHealth) -> &Self {
+        *self.fake.write().expect("health fake lock") = Some(fake);
+        self
     }
 
     /// The configured result stores, in order: `resultStores()`.
@@ -86,6 +105,8 @@ pub(crate) fn result_stores_from(config: &HealthConfig) -> Vec<Arc<dyn ResultSto
             match kind {
                 ResultStoreKind::Database => Arc::new(DatabaseHealthResultStore),
                 ResultStoreKind::InMemory => Arc::new(InMemoryHealthResultStore),
+                ResultStoreKind::Cache => Arc::new(CacheHealthResultStore::from_config(config)),
+                ResultStoreKind::JsonFile => Arc::new(JsonFileHealthResultStore::from_config(config)),
             }
         })
         .collect()

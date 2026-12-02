@@ -1,6 +1,6 @@
 [package]
 name = "laravel-health"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -19,17 +19,23 @@ sqlite = ["laravel-rust/database-sqlite"]
 postgres = ["laravel-rust/database-postgres"]
 ## Enables Laravel's MySQL and MariaDB driver.
 mysql = ["laravel-rust/database-mysql"]
+## Enables Laravel's Redis connections, for `RedisCheck` and `RedisMemoryUsageCheck`.
+redis = ["laravel-rust/redis"]
 
 [dependencies]
 laravel-rust = { version = "0.1.4", default-features = false, features = ["database"] }
 cronexpr = "1.7"
 futures-util = "0.3"
+glob = "0.3"
+hex = "0.4"
+hmac = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 tracing = "0.1"
 
 [dev-dependencies]
 laravel-rust = { version = "0.1.4", default-features = false, features = ["database", "database-sqlite", "minijinja"] }
 
 [package.metadata.docs.rs]
-features = ["sqlite"]
+features = ["sqlite", "redis"]

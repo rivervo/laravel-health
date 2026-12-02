@@ -51,6 +51,64 @@ async fn frequencies_decide_when_a_check_runs(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn the_remaining_frequencies_build_laravels_expressions(app: Application) {
+    let expression = |check: DebugModeCheck| check.options().expression();
+
+    assert_eq!(expression(DebugModeCheck::new().every_thirty_seconds()), "* * * * *");
+    assert_eq!(
+        expression(DebugModeCheck::new().hourly_at_minutes([15, 45])),
+        "15,45 * * * *"
+    );
+    assert_eq!(expression(DebugModeCheck::new().every_odd_hour(5)), "5 1-23/2 * * *");
+    assert_eq!(expression(DebugModeCheck::new().every_two_hours_at(7)), "7 */2 * * *");
+    assert_eq!(expression(DebugModeCheck::new().twice_daily(1, 13)), "0 1,13 * * *");
+    assert_eq!(
+        expression(DebugModeCheck::new().twice_daily_at(1, 13, 15)),
+        "15 1,13 * * *"
+    );
+    assert_eq!(
+        expression(DebugModeCheck::new().weekdays().daily_at("13:15")),
+        "15 13 * * 1-5"
+    );
+    assert_eq!(expression(DebugModeCheck::new().weekends()), "* * * * 6,0");
+    assert_eq!(expression(DebugModeCheck::new().sundays()), "* * * * 0");
+    assert_eq!(expression(DebugModeCheck::new().on_days([1, 3])), "* * * * 1,3");
+    assert_eq!(expression(DebugModeCheck::new().weekly_on(1, "8:00")), "0 8 * * 1");
+    assert_eq!(expression(DebugModeCheck::new().monthly_on(4, "15:00")), "0 15 4 * *");
+    assert_eq!(
+        expression(DebugModeCheck::new().twice_monthly(1, 16, "13:00")),
+        "0 13 1,16 * *"
+    );
+    assert_eq!(expression(DebugModeCheck::new().quarterly()), "0 0 1 1-12/3 *");
+    assert_eq!(
+        expression(DebugModeCheck::new().quarterly_on(4, "14:00")),
+        "0 14 4 1-12/3 *"
+    );
+    assert_eq!(expression(DebugModeCheck::new().yearly()), "0 0 1 1 *");
+    assert_eq!(expression(DebugModeCheck::new().yearly_on(6, 1, "17:00")), "0 17 1 6 *");
+
+    app.travel_to("2026-02-10T10:00:00Z".parse::<laravel::time::Timestamp>().unwrap());
+    assert_eq!(
+        expression(DebugModeCheck::new().last_day_of_month("15:00")),
+        "0 15 28 * *"
+    );
+
+    // 10:00 UTC is 11:00 in Amsterdam in February.
+    assert!(
+        DebugModeCheck::new()
+            .daily_at("11:00")
+            .timezone("Europe/Amsterdam")
+            .should_run()
+    );
+    assert!(
+        !DebugModeCheck::new()
+            .daily_at("10:00")
+            .timezone("Europe/Amsterdam")
+            .should_run()
+    );
+}
+
+#[laravel::test(app = create)]
 async fn the_used_disk_space_check_warns_and_fails_on_thresholds(_app: Application) -> laravel::Result<()> {
     let result = UsedDiskSpaceCheck::new().fake_disk_usage_percentage(0).run().await?;
     assert_eq!(result.status, Status::Ok);

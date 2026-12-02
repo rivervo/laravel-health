@@ -50,6 +50,16 @@ impl Status {
             Self::Skipped => "",
         }
     }
+
+    /// The color of the status in a Microsoft Teams Adaptive Card: `getTeamsColor()`.
+    pub fn teams_color(&self) -> &'static str {
+        match self {
+            Self::Ok => "Good",
+            Self::Warning => "Warning",
+            Self::Failed | Self::Crashed => "Attention",
+            Self::Skipped => "Default",
+        }
+    }
 }
 
 impl fmt::Display for Status {
@@ -243,16 +253,53 @@ fn replace_placeholders(message: &str, meta: &Map<String, Json>) -> String {
     output
 }
 
-/// Formats a float the way PHP prints one: `5` for `5.0`, `6.5` for `6.5`.
+/// Formats a float the way PHP prints one, with 14 significant digits: `5` for `5.0`, `6.5` for
+/// `6.5`, `0.33333333333333` for a third.
 pub(crate) fn php_float(value: f64) -> String {
-    if value.fract() == 0.0 && value.abs() < 1e15 {
-        format!("{}", value as i64)
+    if !value.is_finite() {
+        return format!("{value}");
+    }
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+
+    let exponent = value.abs().log10().floor() as i32;
+    if !(-4..14).contains(&exponent) {
+        return format!("{value:.13e}");
+    }
+
+    let decimals = (13 - exponent).max(0) as usize;
+    let fixed = format!("{value:.decimals$}");
+    let trimmed = if fixed.contains('.') {
+        fixed.trim_end_matches('0').trim_end_matches('.')
     } else {
-        format!("{value}")
+        fixed.as_str()
+    };
+
+    if trimmed == "-0" {
+        "0".to_owned()
+    } else {
+        trimmed.to_owned()
     }
 }
 
 /// `round($value, 2)`.
 pub(crate) fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::php_float;
+
+    #[test]
+    fn it_formats_floats_like_php() {
+        assert_eq!(php_float(5.0), "5");
+        assert_eq!(php_float(6.5), "6.5");
+        assert_eq!(php_float(1.0 / 3.0), "0.33333333333333");
+        assert_eq!(php_float(0.015625), "0.015625");
+        assert_eq!(php_float(1234.56), "1234.56");
+        assert_eq!(php_float(-2.25), "-2.25");
+        assert_eq!(php_float(0.0), "0");
+    }
 }

@@ -1,7 +1,14 @@
 //! The built-in checks: `Spatie\Health\Checks\Checks`.
 
+mod backups;
+mod database;
+mod flare;
+mod meilisearch;
 mod ping;
 mod queue;
+#[cfg(feature = "redis")]
+mod redis;
+mod reverb;
 mod schedule;
 pub(crate) mod support;
 
@@ -13,8 +20,15 @@ use serde_json::json;
 use crate::check::{Check, CheckOptions};
 use crate::result::CheckResult;
 
+pub use backups::{BackupFile, BackupsCheck};
+pub use database::{DatabaseConnectionCountCheck, DatabaseSizeCheck, DatabaseTableSizeCheck};
+pub use flare::FlareErrorOccurrenceCountCheck;
+pub use meilisearch::MeilisearchCheck;
 pub use ping::PingCheck;
 pub use queue::{HealthQueueJob, QueueCheck};
+#[cfg(feature = "redis")]
+pub use redis::{RedisCheck, RedisMemoryUsageCheck};
+pub use reverb::ReverbCheck;
 pub use schedule::ScheduleCheck;
 
 /// Fails when the disk is almost full: `UsedDiskSpaceCheck`.

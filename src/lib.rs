@@ -12,17 +12,22 @@ mod config;
 mod health;
 mod http;
 mod model;
+pub mod notifications;
 mod provider;
 mod result;
 mod runner;
 mod stores;
+pub mod testing;
 
 #[doc(hidden)]
 pub use check::ErasedCheck;
-pub use check::{AnyCheck, Check, CheckExt, CheckOptions, IntoCondition};
-pub use config::{HealthConfig, ResultStoreKind};
+pub use check::{AnyCheck, Check, CheckExt, CheckOptions, IntoCondition, TerminatingRequest, TerminatingResponse};
+pub use config::{HealthConfig, NotificationChannel, ResultStoreKind};
 pub use health::{DuplicateCheckNamesFound, Health, result_store};
-pub use http::{health_check_json_results, health_check_results, simple_health_check};
+pub use http::{
+    health_check_json_results, health_check_results, health_middleware, requires_secret, requires_secret_token,
+    simple_health_check,
+};
 pub use model::HealthCheckResultHistoryItem;
 pub use provider::{HEALTH_CSS, HealthServiceProvider};
 pub use result::{CheckResult, Status};
@@ -31,5 +36,7 @@ pub use runner::{
     run_health_checks,
 };
 pub use stores::{
-    DatabaseHealthResultStore, InMemoryHealthResultStore, ResultStore, StoredCheckResult, StoredCheckResults,
+    CacheHealthResultStore, DatabaseHealthResultStore, InMemoryHealthResultStore, JsonFileHealthResultStore,
+    ResultStore, StoredCheckResult, StoredCheckResults,
 };
+pub use testing::{FakeCheck, FakeHealth, FakeValues};

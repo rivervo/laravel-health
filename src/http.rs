@@ -1,12 +1,13 @@
 //! The endpoints: `HealthCheckResultsController`, `HealthCheckJsonResultsController`, and
 //! `SimpleHealthCheckController`. Register them in your routes.
 
-use laravel::http::{Request, Response, StatusCode};
+use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 use laravel::time::Dates;
 use laravel::view::{View, data, view};
 use serde_json::{Value as Json, json};
 
+use crate::check::{TerminatingRequest, TerminatingResponse};
 use crate::health::{Health, result_store};
 use crate::runner::{self, PAUSE_CACHE_KEY, RunOptions};
 use crate::stores::StoredCheckResults;
@@ -99,7 +100,8 @@ fn indicator(status: &str) -> (&'static str, &'static str, &'static str) {
 }
 
 /// The results as JSON: `HealthCheckJsonResultsController`. Runs the checks first with
-/// `?fresh`, or always when `always_send_fresh_results` is on.
+/// `?fresh`, or always when `always_send_fresh_results` is on. It's also the Oh Dear endpoint,
+/// which the provider registers when `oh_dear_endpoint_enabled` is on.
 ///
 /// ```ignore
 /// route.get("/health.json", laravel_health::health_check_json_results);
@@ -150,4 +152,80 @@ pub async fn simple_health_check(request: Request) -> laravel::Result<Response> 
     Ok(json!({ "healthy": true })
         .to_string()
         .with_headers([("content-type", "application/json"), ("cache-control", CACHE_CONTROL)]))
+}
+
+/// Lets a request through only with the Oh Dear secret in its `oh-dear-health-check-secret`
+/// header: `RequiresSecret`. The provider puts it on the Oh Dear endpoint.
+#[middleware]
+pub async fn requires_secret(request: Request, next: Next) -> laravel::Result<Response> {
+    let Some(secret) = header(&request, "oh-dear-health-check-secret") else {
+        return Err(laravel::abort_with(403, "Secret header not set"));
+    };
+
+    if Some(secret.as_str()) != crate::config::current().oh_dear_secret.as_deref() {
+        return Err(laravel::abort_with(403, "Incorrect secret"));
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Lets a request through only with `health.secret_token` (`HEALTH_SECRET_TOKEN`) in its
+/// `X-Secret-Token` header, when a token is set: `RequiresSecretToken`.
+///
+/// ```ignore
+/// route.get("/health.json", laravel_health::health_check_json_results)
+///     .middleware(laravel_health::requires_secret_token);
+/// ```
+#[middleware]
+pub async fn requires_secret_token(request: Request, next: Next) -> laravel::Result<Response> {
+    if let Some(token) = crate::config::current().secret_token.filter(|token| !token.is_empty())
+        && header(&request, "X-Secret-Token").as_deref() != Some(token.as_str())
+    {
+        return Err(laravel::abort_with(403, "Incorrect secret token"));
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Calls [`Check::on_terminate`](crate::Check::on_terminate) of every registered check once the
+/// response is on its way: `HealthMiddleware`. Add it to the routes, or the middleware, whose
+/// requests your checks measure.
+#[middleware]
+pub async fn health_middleware(request: Request, next: Next) -> Response {
+    let terminating_request = TerminatingRequest {
+        method: request.method().clone(),
+        uri: request.uri().clone(),
+        headers: request.headers().clone(),
+    };
+
+    let response = next.run(request).await;
+
+    let terminating_response = TerminatingResponse {
+        status: response.status(),
+        headers: response.headers().clone(),
+    };
+
+    let terminated = laravel::task::background(async move {
+        let health = laravel::resolve::<Health>().await?;
+        for check in health.registered_checks() {
+            check.on_terminate(&terminating_request, &terminating_response).await;
+        }
+
+        Ok(())
+    });
+
+    if let Err(error) = terminated {
+        laravel::report(error);
+    }
+
+    response
+}
+
+fn header(request: &Request, name: &str) -> Option<String> {
+    request
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
 }

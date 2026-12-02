@@ -57,7 +57,7 @@ impl std::error::Error for CheckDidNotComplete {}
 pub struct RunOptions {
     /// `--do-not-store-results`.
     pub do_not_store_results: bool,
-    /// `--no-notification`. Notifications aren't ported yet, so this has no effect for now.
+    /// `--no-notification`: don't send the failure notification.
     pub no_notification: bool,
 }
 
@@ -124,6 +124,10 @@ pub(crate) async fn run(mut console: Option<&mut Console>, options: RunOptions) 
             result
         };
         outcome.results.push(result);
+    }
+
+    if !options.no_notification && crate::config::current().notifications_enabled {
+        crate::notifications::send_notification(&outcome.results).await?;
     }
 
     if !options.do_not_store_results {
