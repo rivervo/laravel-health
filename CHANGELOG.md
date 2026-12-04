@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-12-04
+
+- Requires laravel-rust 0.2 (`laravel-rust = "0.2"`): the provider declares its migrations with `laravel::db::migrations!` at module level, as 0.2 requires. See laravel-rust's upgrade guide for the application side (sticky connections by default, `first_or_create` / `update_or_create` read from the writer).
+- The `horizon` feature uses laravel-horizon 0.2 (`laravel-horizon = "0.2"`).
+
 ## 0.2.1
 
 - The results page's `<style>` tags (`Health::assets()`) and the Inter font's stylesheet `<link>` carry the request's Content Security Policy nonce (`laravel::view::csp_nonce()`, which laravel-csp sets) as `nonce="..."`, so a nonce-based policy no longer blocks them. Without a nonce, the page is unchanged.

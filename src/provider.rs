@@ -9,6 +9,8 @@ use laravel::foundation::ServiceProvider;
 use crate::check::{AnyCheck, Check};
 use crate::health::Health;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// The stylesheet of the results page: `resources/dist/health.min.css`.
 pub const HEALTH_CSS: &str = include_str!("../resources/dist/health.min.css");
 
@@ -84,7 +86,7 @@ impl ServiceProvider for HealthServiceProvider {
         app.views().namespace("health", laravel::embed!("resources/views"));
 
         if self.registers_migrations {
-            app.migrations().add(laravel::db::migrations!("database/migrations"));
+            app.migrations().add(migrations());
         }
 
         app.discover(env!("CARGO_CRATE_NAME"));
