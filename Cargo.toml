@@ -1,6 +1,6 @@
 [package]
 name = "laravel-health"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -25,20 +25,20 @@ redis = ["laravel-rust/redis"]
 horizon = ["redis", "dep:laravel-horizon"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
 cronexpr = "2.0"
 futures-util = "0.3"
 glob = "0.3"
 hex = "0.4"
 hmac = "0.13"
-laravel-horizon = { version = "0.2", optional = true }
+laravel-horizon = { version = "0.3", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tracing = "0.1"
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database", "database-sqlite", "minijinja"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database", "database-sqlite", "minijinja"] }
 
 [package.metadata.docs.rs]
 features = ["sqlite", "redis", "horizon"]

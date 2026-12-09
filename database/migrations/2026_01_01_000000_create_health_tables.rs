@@ -1,6 +1,6 @@
-use laravel::db::{self, AnyConnection};
+use laravel::db::{self, Connection};
 
-pub async fn migrate(db: &AnyConnection) -> laravel::Result<()> {
+pub async fn migrate(db: &Connection) -> laravel::Result<()> {
     let health_connection = laravel::config()
         .get::<laravel_health::HealthConfig>()
         .and_then(|config| config.db_connection.clone());

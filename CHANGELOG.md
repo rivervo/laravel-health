@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-09
+
+- Requires laravel-rust 0.3 (`laravel-rust = "0.3"`; unified database API without sqlx, CSRF mismatches answered with 403). The database checks and the migration use `laravel::db::Connection` instead of the removed `AnyConnection`.
+- The `horizon` feature uses laravel-horizon 0.3 (`laravel-horizon = "0.3"`).
+- Dependencies: `cronexpr` 1.7 -> 2.0 (#1); 2.0 only follows jiff 1's renames, matching is unchanged.
+
 ## 0.3.0 — 2026-12-04
 
 - Requires laravel-rust 0.2 (`laravel-rust = "0.2"`): the provider declares its migrations with `laravel::db::migrations!` at module level, as 0.2 requires. See laravel-rust's upgrade guide for the application side (sticky connections by default, `first_or_create` / `update_or_create` read from the writer).

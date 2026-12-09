@@ -1,14 +1,14 @@
 //! The checks that measure the database: `DatabaseConnectionCountCheck`, `DatabaseSizeCheck`,
 //! and `DatabaseTableSizeCheck`, with `DbConnectionInfo` and `HasDatabaseConnection`.
 
-use laravel::db::{self, AnyConnection, Driver};
+use laravel::db::{self, Connection, Driver};
 use serde_json::{Map, Value as Json, json};
 
 use crate::check::{Check, CheckOptions};
 use crate::result::{CheckResult, php_float, round2};
 
 /// `HasDatabaseConnection`: the connection to measure, the default one otherwise.
-fn connection(name: Option<&String>) -> laravel::Result<AnyConnection> {
+fn connection(name: Option<&String>) -> laravel::Result<Connection> {
     let name = name
         .cloned()
         .unwrap_or_else(|| laravel::config().database.default.clone());
@@ -17,7 +17,7 @@ fn connection(name: Option<&String>) -> laravel::Result<AnyConnection> {
 }
 
 /// The database a driver can't measure: `DatabaseNotSupported`.
-fn not_supported(connection: &AnyConnection) -> laravel::Error {
+fn not_supported(connection: &Connection) -> laravel::Error {
     let driver = match connection.driver() {
         Driver::Postgres => "pgsql",
         Driver::MySql => "mysql",
@@ -30,7 +30,7 @@ fn not_supported(connection: &AnyConnection) -> laravel::Error {
     ))
 }
 
-fn is_mysql(connection: &AnyConnection) -> bool {
+fn is_mysql(connection: &Connection) -> bool {
     matches!(connection.driver(), Driver::MySql | Driver::MariaDb)
 }
 
@@ -39,7 +39,7 @@ fn missing(what: &str) -> laravel::Error {
 }
 
 /// `DbConnectionInfo::connectionCount()`.
-async fn connection_count(connection: &AnyConnection) -> laravel::Result<i64> {
+async fn connection_count(connection: &Connection) -> laravel::Result<i64> {
     let count = match connection.driver() {
         Driver::MySql | Driver::MariaDb => {
             db::query!(connection, "SELECT COUNT(*) FROM information_schema.PROCESSLIST")
@@ -58,7 +58,7 @@ async fn connection_count(connection: &AnyConnection) -> laravel::Result<i64> {
 }
 
 /// `DbConnectionInfo::tableSizeInMb()`.
-async fn table_size_in_mb(connection: &AnyConnection, table: &str) -> laravel::Result<f64> {
+async fn table_size_in_mb(connection: &Connection, table: &str) -> laravel::Result<f64> {
     let size_in_bytes = if is_mysql(connection) {
         db::query!(
             connection,
@@ -81,7 +81,7 @@ async fn table_size_in_mb(connection: &AnyConnection, table: &str) -> laravel::R
 }
 
 /// `DbConnectionInfo::databaseSizeInMb()`.
-async fn database_size_in_mb(connection: &AnyConnection) -> laravel::Result<f64> {
+async fn database_size_in_mb(connection: &Connection) -> laravel::Result<f64> {
     let size = if is_mysql(connection) {
         db::query!(
             connection,
