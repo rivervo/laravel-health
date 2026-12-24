@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-24
+
+- Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). The health checks use none of the APIs 0.5 changed (job dispatch returning `Option`, the removed `retry_on_lost_connection`, the new `locale` fields on `config::app::App`), so the code doesn't change. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+- The `horizon` feature uses laravel-horizon 0.5 (`laravel-horizon = "0.5"`), the release for laravel-rust 0.5.
+- Dependencies: tokio 1.55.0, libc 0.2.192, thiserror 2.0.24, uuid 1.30.0 (lockfile).
+
 ## 0.5.0 — 2026-12-17
 
 - Requires laravel-rust 0.4 (`laravel-rust = "0.4"`). The health checks use none of the APIs 0.4 changed, so the code doesn't change. Thanks @MElkmeshi (#2). Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
