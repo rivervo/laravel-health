@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-30
+
+- Requires laravel-rust 0.7 (`laravel-rust = "0.7"`) and, with the `horizon` feature, laravel-horizon 0.6. There is no release of this crate for laravel-rust 0.6; it moves straight from laravel-rust 0.5 to 0.7. The result model names its table (`health_check_result_history_items`), and the crate uses none of the other APIs 0.6 and 0.7 changed, so there are no code changes. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md).
+
 ## 0.6.0 — 2026-12-24
 
 - Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). The health checks use none of the APIs 0.5 changed (job dispatch returning `Option`, the removed `retry_on_lost_connection`, the new `locale` fields on `config::app::App`), so the code doesn't change. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
